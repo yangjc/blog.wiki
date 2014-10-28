@@ -1,20 +1,22 @@
-# 概述
+# SEO友好的WEB单页应用模型探索
 
-单页应用（Single Page Application）能带来更好的用户体验。然而常见的单页应用实现方式，会有一些诟病之处。
+## 概述
 
-而我所构想的单页应用模型，期望达到以下目标：
+WEB单页应用（Single Page Application）能带来更好的用户体验。然而常见的单页应用实现方式，不够优雅。
 
-1. 全站交互 **无页面刷新** （单页应用基本特征）。
-2. 前后端通信的 **数据最小化** ，减少等待时间。
-3. **0秒反馈** ，使用户尽可能觉察不到停顿。
-4. 保留浏览器原生 **前进、后退** 功能，使之符合用户预期。
-5. **SEO友好** ，且不需要针对爬虫进行额外处理。
+我所构想的单页应用模型，期望实现：
 
-最终目标都是提升用户体验。
+1. 全站交互无页面刷新（单页应用基本特征）。
+2. 前后端通信数据最小化，减少等待时间。
+3. 0秒反馈，使用户尽可能觉察不到卡顿。
+4. 保留浏览器原生前进、后退功能，使之符合用户预期。
+5. SEO友好，且不需要针对爬虫进行额外处理。
+
+最终都是为了提升用户体验。
 
 本文针对这些目标探讨可行的实现模型。
 
-# 对`a`标签点击动作的处理
+## 对`a`标签点击动作的处理
 
 示例代码（仅描述基本原理，实现细节需要斟酌）：
 
@@ -56,7 +58,7 @@
     );
 
     // 监听事件，以实现后退时重新渲染内容
-    // history.pushState改变了URL，后退或前进时触发
+    // history.pushState改变了URL后，后退或前进时触发
     addEventListener(window, "popstate", function(){
         // todo
     });
@@ -65,21 +67,21 @@
         // todo
     });
 
-对于IE6/7，并不支持hashchange事件，可以通过定时检查的方式模拟。[jquery-hashchange](https://github.com/cowboy/jquery-hashchange)是一种实现。虽然它是jQuery插件，但对jQuery依赖不深，可以fork成独立模块使用。
+对于IE6/7，并不支持hashchange事件，可以通过定时检查的方式模拟。[jquery-hashchange](https://github.com/cowboy/jquery-hashchange)是一种实现。这个插件对jQuery的依赖不深，可以fork成独立模块使用。
 
 此外，对使用hashchange方案的浏览器，在页面载入时要检查`location.hash`的值，加载数据并渲染，恢复刷新前的浏览状态。
 
-以上思路，解决了以下问题：
+以上思路，实现了：
 
-1. SEO
+1. 对SEO友好
 
-    `a`标签直接写正常的链接，对爬虫和用户都一样；实际运行时，监听`body`的`click`事件，劫持点击动作，避免转跳。这样的实现，相比用“#!”的方式，优雅得多。
+    `a`标签直接写完整的链接，对爬虫和用户都一样；实际运行时，监听`body`的`click`事件，劫持对`a`点击动作的冒泡，避免转跳。这比用“[#!](http://www.ruanyifeng.com/blog/2011/03/url_hash.html)”的方式，优雅得多。
 
 2. 前进、后退正常使用
 
     得益于`popstate`、`hashchange`事件。当然实现细节还有相当多要考虑好的地方，目标是要符合用户预期，正确地恢复上一次/下一次浏览时的模样。
 
-# 前后端通信模型
+## 前后端通信模型
 
 实现前后端通信数据最小化，我的思路是：
 
@@ -165,17 +167,27 @@
 
 服务器端应开启Gzip压缩。另外，模板文件和JSON数据的字段名也可以通过重新编译的方式，把长变量名改短，进一步减小数据量。
 
-缓存还可以应用到数据URL。更新频率不高的数据，都可以直接缓存在变量里。
+缓存还可以应用到数据URL。更新频率不高的数据，都可以直接缓存在变量里。需要考虑内存的使用量，缓存数据超过阀值时抛弃旧的缓存。
 
-# 0秒反馈
+## 基本前端优化
 
-要实现良好的反馈效果，需要在交互设计上下功夫。当页面无转跳，用户点击了一个链接，即使只是等待500毫秒加载时间，还是会能感觉到卡顿。这时候，需要一些自然的过渡动画来淡化卡顿感。亦即，要对用户的每一个动作立刻反馈，一瞬间都不能令用户出现“我都点了为什么还TM没反应？！”的想法，才算是好的体验。
+做好前端优化的基本功，也能减少通信数据量：
 
-加小菊花、淡入淡出、平移等都可以尝试（这方面我还没有足够的经验，需要更多实践）。
+* 代码压缩、合并
+* 图片资源合并
+* 静态资源版本管理
+
+不赘述。此处提供一个[构建参考](https://github.com/yangjc/blog/wiki/Build-by-Gulp)。
+
+## 0秒反馈
+
+要实现良好的反馈效果，需要在交互设计上下功夫。当页面无转跳，用户点击了一个链接，即使只是等待500毫秒加载时间，还是会能感觉到卡顿。
+
+这时候，需要一些自然的过渡动画来立即响应用户行为。小菊花、淡入淡出、平移等都可以尝试（这方面我还没有足够的经验，需要更多实践）。
 
 实现动画时，务必优先使用CSS3。`transition`和`transform`配合使用可以实现很炫的效果，且性能优于操作DOM实现的动画。[贝塞尔曲线](http://zh.wikipedia.org/zh-cn/%E8%B2%9D%E8%8C%B2%E6%9B%B2%E7%B7%9A)也是必须了解的，这里有一个好用的工具：[cubic-bezier.com](http://cubic-bezier.com/)。
 
-对不支持CSS3的浏览器，才考虑降级用操作DOM的方式实现动画，例如jQuery的`$.animate`。
+对不支持CSS3的浏览器，才考虑降级实现，例如用jQuery的`$.animate`。
 
 检测是否支持`transition`的示例代码（改写自[swipe](https://github.com/thebird/Swipe)）：
 
@@ -194,64 +206,13 @@
 
 CSS3的动画性能更优，这一点在移动端浏览器上表现尤为明显，谨记。
 
-# 基本前端优化
+## Riverside
 
-做好前端优化的基本功，对前端加载时间的优化有正面影响。主要包括：
+我正在开发的个人项目，名为“Riverside”。命名出自我从小住在鉴江堤岸上、在江边长大，寄托对家乡的记忆。
 
-* 代码压缩、合并
-* 图片资源合并
-* 版本管理（避免缓存的不利影响）
+Riverside前端基于本文描述的单页应用模型，后端基于[koa](http://koajs.com/)框架。希望可以早日完成与大家见面^_^。
 
-不赘述。此处提供一个达到以上目标的构建实例。
-
-## 构建工具和脚本
-
-[Grunt](http://gruntjs.com/)是广泛应用于大型前端项目的构建工具。但对于中小型项目而言，显得不够灵活。
-
-我喜欢用[Gulp](http://gulpjs.com/)。
-
-* Gulp很容易上手，认真阅读[官方文档](https://github.com/gulpjs/gulp/blob/master/docs/README.md)即可。
-* Gulp通过管道流式构建，速度很快。
-* Gulp代码优于配置的策略，使编写构建任务非常灵活。
-
-示例：
-
-    
-
-# 题外：开发效率
-
-## 前端模块化
-
-前端模块化可以提高开发效率，这已经不是新鲜的话题。不熟悉的同学请了解：
-
-* [CommonJS](http://wiki.commonjs.org/wiki/Modules/1.1)（[Node.js](http://nodejs.org/api/modules.html)、[Browserify](http://browserify.org/)）
-* [requireJS](http://www.requirejs.org/)、[seaJS](http://seajs.org/docs/#docs)
-* [ECMAScript6模块](http://www.infoq.com/cn/news/2013/08/es6-modules)
-
-我选用的是[Browserify](http://browserify.org/)。理由如下：
-
-* Browserify合并生成的代码是可以独立运行的，能够用`script`标签直接插入HTML代码中。相比requireJS/seaJS，少了加载器逻辑，代码量小很多。
-* Browserify模块书写方式和Node.js完全一致，很大程度上，与我希望“统一”前后端语言的思想一致。对于个人开发者或者人手并不充裕的初创团队等，开发成本更低，也有活跃的Node.js社区作为支撑。
-* 可以直接使用Node.js模块。事实上，不涉及文件IO等必须在服务器端执行的模块，都可以直接使用，无需额外封装。
-
-Browserify的用法，请阅读[官方文档](https://github.com/substack/node-browserify#usage)。
-
-需要注意的是，代码无法直接在浏览器使用，必须经过Browserify的构建。
-
-有2种方法改善Browserify在开发过程中的构建效率：
-
-1. 借助IDE自动构建，例如[WebStorm](http://www.jetbrains.com/webstorm/)的File watchers功能（参考《[File Watchers in WebStorm/PhpStorm 6](http://blog.jetbrains.com/webide/2013/03/file-watchers-in-webstormphpstorm-6-a-k-a-background-tasks/)》）。
-2. 开发时启用一个本地HTTP服务，通过形如`http://127.0.0.1:3000/module-id`的地址访问入口模块，实时构建并响应请求。可用的工具：[browserify-proxy](https://www.npmjs.org/package/browserify-proxy)。
-
-HTML模板里输出`script`标签的位置，可以用一个函数替代，通过配置开关输出线上地址或者开发环境的地址。
-
-## 配置分离
-
-把线上/开发环境的开关等分离到独立的配置文件。代码上线时，配置文件不直接覆盖，而是按需修改。
-
-相关函数根据配置针对线上环境和开发环境返回不同的结果。这些代码上线时就可以直接覆盖了。
-
-# 参考资料
+## 参考资料
 
 [单页应用SEO浅谈](http://isux.tencent.com/seo-for-single-page-applications.html)
 
@@ -262,9 +223,3 @@ HTML模板里输出`script`标签的位置，可以用一个函数替代，通�
 [Manipulating the browser history](https://developer.mozilla.org/en-US/docs/Web/Guide/API/DOM/Manipulating_the_browser_history)
 
 [caniuse.com](http://caniuse.com/)（统计浏览器对特性的支持情况）
-
-# Riverside
-
-基于以上思路，我正在开发的个人项目，名为“Riverside”。命名出自我从小长大的房子，建在鉴江堤岸上——寄托一种思乡的感情。
-
-Riverside后端基于[koa](http://koajs.com/)框架，数据库采用[Redis](http://www.redis.io/)+[Mysql](http://www.mysql.com/)。希望可以早日完成与大家见面^_^。
